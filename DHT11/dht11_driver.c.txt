@@ -1,0 +1,110 @@
+#include "dht11.h"
+
+/* DWT mikro saniye delay
+ * Cortex-M3/M4/M7 destekler
+ */
+void DHT11_Init(void)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+
+static void delay_us(uint32_t us)
+{
+    uint32_t start = DWT->CYCCNT;
+    uint32_t ticks = us * (SystemCoreClock / 1000000);
+    while ((DWT->CYCCNT - start) < ticks);
+}
+
+static void Set_Pin_Output(void)
+{
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+    GPIO_InitStruct.Pin = DHT11_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;   // Harici pull-up varsa
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(DHT11_PORT, &GPIO_InitStruct);
+}
+
+static void Set_Pin_Input(void)
+{
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+    GPIO_InitStruct.Pin = DHT11_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;   // Güvenli kullanım
+    HAL_GPIO_Init(DHT11_PORT, &GPIO_InitStruct);
+}
+
+DHT11_Status DHT11_Read(DHT11_DataTypedef *DHT_Data)
+{
+    uint8_t i, j;
+    uint8_t data[5] = {0};
+    uint32_t timeout;
+
+    /* 1. Start sinyali */
+    Set_Pin_Output();
+    HAL_GPIO_WritePin(DHT11_PORT, DHT11_PIN, GPIO_PIN_RESET);
+    HAL_Delay(18);
+    HAL_GPIO_WritePin(DHT11_PORT, DHT11_PIN, GPIO_PIN_SET);
+    delay_us(30);
+    Set_Pin_Input();
+
+    /* 2. Sensor cevabı */
+    timeout = 0;
+    while (HAL_GPIO_ReadPin(DHT11_PORT, DHT11_PIN)) {
+        if (++timeout > 100) return DHT11_ERROR_RESPONSE;
+        delay_us(1);
+    }
+
+    timeout = 0;
+    while (!HAL_GPIO_ReadPin(DHT11_PORT, DHT11_PIN)) {
+        if (++timeout > 100) return DHT11_ERROR_RESPONSE;
+        delay_us(1);
+    }
+
+    timeout = 0;
+    while (HAL_GPIO_ReadPin(DHT11_PORT, DHT11_PIN)) {
+        if (++timeout > 100) return DHT11_ERROR_RESPONSE;
+        delay_us(1);
+    }
+
+    /* 3. 40 bit veri */
+    for (j = 0; j < 5; j++) {
+        for (i = 0; i < 8; i++) {
+
+            timeout = 0;
+            while (HAL_GPIO_ReadPin(DHT11_PORT, DHT11_PIN)) {
+                if (++timeout > 100) return DHT11_ERROR_TIMEOUT;
+                delay_us(1);
+            }
+
+            timeout = 0;
+            while (!HAL_GPIO_ReadPin(DHT11_PORT, DHT11_PIN)) {
+                if (++timeout > 100) return DHT11_ERROR_TIMEOUT;
+                delay_us(1);
+            }
+
+            delay_us(40);
+
+            if (HAL_GPIO_ReadPin(DHT11_PORT, DHT11_PIN))
+                data[j] |= (1 << (7 - i));
+
+            timeout = 0;
+            while (HAL_GPIO_ReadPin(DHT11_PORT, DHT11_PIN)) {
+                if (++timeout > 100) break;
+                delay_us(1);
+            }
+        }
+    }
+
+    /* 4. Checksum */
+    if (data[4] != ((data[0] + data[1] + data[2] + data[3]) & 0xFF))
+        return DHT11_ERROR_CHECKSUM;
+
+    /* DHT11 ondalık göndermez */
+    DHT_Data->Humidity = data[0];
+    DHT_Data->Temperature = data[2];
+
+    return DHT11_OK;
+}

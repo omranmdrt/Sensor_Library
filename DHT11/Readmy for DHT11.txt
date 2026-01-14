@@ -1,0 +1,74 @@
+ main.c'de olacak 
+-------------------------------------------------------------
+DHT11_DataTypedef dht;
+
+DHT11_Init();
+
+if (DHT11_Read(&dht) == DHT11_OK) {
+    // dht.Temperature
+    // dht.Humidity
+}
+-------------------------------------------------------------
+
+# DHT11 STM32 HAL Library
+
+Bu kütüphane, **DHT11 sıcaklık ve nem sensörünü** STM32 mikrodenetleyicilerde **HAL sürücüsü** kullanarak okumak için yazılmıştır.
+
+Zamanlama hassasiyeti nedeniyle **mikrosaniye (µs) delay** gerektiren DHT11 protokolü, **DWT Cycle Counter** kullanılarak gerçekleştirilmiştir.
+
+---
+
+## Özellikler
+
+- STM32 HAL uyumlu
+- DHT11 protokolüne %100 uygun
+- Checksum doğrulaması
+- Timeout koruması (kilitlenme önlenir)
+- Modüler `.h / .c` yapı
+- Okunabilir ve sade kod
+
+---
+
+## Desteklenen Mikrodenetleyiciler
+
+- Cortex-M3  
+- Cortex-M4  
+- Cortex-M7  
+
+> ⚠️ **Cortex-M0 / M0+ desteklemez**  
+> (DWT Cycle Counter bulunmaz)
+
+---
+
+## Donanım Bağlantısı
+
+| DHT11 Pin | STM32 |
+|----------|-------|
+| VCC | 3.3V veya 5V |
+| DATA | Seçilen GPIO pini |
+| GND | GND |
+
+**Önemli Not:**  
+DATA hattına **5k–10k pull-up direnç** bağlanması önerilir.
+
+---
+
+## Dosya Yapısı
+/Core
+├── Inc
+│ └── dht11.h
+└── Src
+└── dht11.c
+
+
+
+---
+
+## Yapılandırma
+
+### GPIO Tanımı (`dht11.h`)
+```c
+#define DHT11_PORT GPIOA
+#define DHT11_PIN  GPIO_PIN_1
+
+Kendi kullandığınız pine göre değiştirin.
